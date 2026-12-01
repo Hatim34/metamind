@@ -164,7 +164,7 @@ export class AuthPage {
   readonly institutionRequested = signal(false);
   readonly busy = signal(false);
   readonly done = signal(false);
-  readonly error = signal('');
+  readonly error = signal(this.route.snapshot.queryParamMap.has('expire') ? this.i18n.t('Votre session a expiré. Connectez-vous de nouveau.') : '');
 
   login(): void {
     this.busy.set(true);

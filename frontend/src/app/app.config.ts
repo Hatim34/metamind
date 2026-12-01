@@ -3,7 +3,8 @@ import { registerLocaleData } from '@angular/common';
 import localeFrBe from '@angular/common/locales/fr-BE';
 
 registerLocaleData(localeFrBe);
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { sessionExpiryInterceptor } from './core/session-expiry.interceptor';
 import { NavigationError, provideRouter, withComponentInputBinding, withInMemoryScrolling, withNavigationErrorHandler } from '@angular/router';
 
 import { routes } from './app.routes';
@@ -26,7 +27,7 @@ function reloadAfterDeployment(event: NavigationError): void {
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
-    provideHttpClient(),
+    provideHttpClient(withInterceptors([sessionExpiryInterceptor])),
     { provide: LOCALE_ID, useValue: 'fr-BE' }, // nombres et dates au format belge (5,4 h ; 0,40 €)
     provideRouter(routes, withComponentInputBinding(), withInMemoryScrolling({ anchorScrolling: 'enabled', scrollPositionRestoration: 'top' }),
       withNavigationErrorHandler(reloadAfterDeployment))

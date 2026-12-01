@@ -23,10 +23,16 @@ export class SessionService {
   }
 
   logout(): void {
-    this.user.set(null);
-    this.api.setToken('');
-    try { localStorage.removeItem(SessionService.storageKey); } catch { /* stockage indisponible */ }
+    this.clear();
     this.router.navigateByUrl('/');
+  }
+
+  /** Jeton refusé par le serveur : la session est fermée et la page demandée est reprise après connexion. */
+  expire(): void {
+    if (!this.isLoggedIn()) return;
+    const retour = this.router.url;
+    this.clear();
+    this.router.navigate(['/connexion'], { queryParams: { retour: retour.startsWith('/connexion') ? null : retour, expire: 1 } });
   }
 
   updateUser(user: UserSession): void {
@@ -56,9 +62,29 @@ export class SessionService {
     } catch { /* stockage indisponible : session en mémoire seulement */ }
   }
 
+  private clear(): void {
+    this.user.set(null);
+    this.api.setToken('');
+    try { localStorage.removeItem(SessionService.storageKey); } catch { /* stockage indisponible */ }
+  }
+
+  /** Date d'expiration lue dans le jeton ; le serveur reste seul juge de sa validité. */
+  private static isExpired(token: string): boolean {
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      return typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now();
+    } catch {
+      return true;
+    }
+  }
+
   private restore(): void {
     try {
       const stored = JSON.parse(localStorage.getItem(SessionService.storageKey) ?? 'null') as AuthResponse | null;
+      if (stored?.token && SessionService.isExpired(stored.token)) {
+        localStorage.removeItem(SessionService.storageKey);
+        return;
+      }
       if (stored?.token && stored.user) {
         this.api.setToken(stored.token);
         this.user.set(stored.user);
