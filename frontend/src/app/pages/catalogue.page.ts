@@ -10,6 +10,11 @@ import { TypeCoverComponent } from '../ui/type-cover.component';
 
 interface Facet { key: string; label: string; count: number; on: boolean; }
 
+/** Au moins un mot de 2 caractères, lettres ou chiffres, comme côté serveur. */
+function hasSearchableWord(query: string): boolean {
+  return query.split(/[^\p{L}\p{N}]+/u).some((word) => word.length >= 2);
+}
+
 /**
  * Catalogue public (C1) : recherche, filtres auteur / date / type / langue (+ institution), tri, pagination.
  * L'API actuelle renvoie une liste sans facettes ni pagination : on les calcule ici en attendant
@@ -22,15 +27,19 @@ interface Facet { key: string; label: string; count: number; on: boolean; }
     <div class="m-wrap m-wrap--public m-page">
       <form class="m-search m-search--bar" role="search" (ngSubmit)="apply()">
         <label class="m-sr" for="cq">{{ 'Rechercher' | t }}</label>
-        <input id="cq" name="q" class="m-input" [(ngModel)]="q" [placeholder]="'Titre, auteur, mot-clé…' | t" />
+        <input id="cq" name="q" class="m-input" [(ngModel)]="q" (ngModelChange)="hint.set(false)" [placeholder]="'Titre, auteur, mot-clé…' | t" />
+        @if (q) {
+          <button class="m-btn m-btn--ghost" type="button" (click)="clearSearch()" [attr.aria-label]="'Effacer la recherche' | t">×</button>
+        }
         <button class="m-btn m-btn--primary" type="submit">{{ 'Rechercher' | t }}</button>
       </form>
+      @if (hint()) { <p class="m-alert" role="status">{{ 'Saisissez au moins 2 caractères.' | t }}</p> }
 
       <div class="m-split">
         <aside class="m-facets" [attr.aria-label]="'Filtres' | t">
           <fieldset class="m-facet">
             <legend>{{ 'Auteur' | t }}</legend>
-            <input class="m-input" name="auteur" [(ngModel)]="author" (change)="apply()" [placeholder]="'Nom de l\\'auteur' | t" />
+            <input class="m-input" name="auteur" [(ngModel)]="author" (ngModelChange)="authorChanged()" [placeholder]="'Nom de l\\'auteur' | t" />
           </fieldset>
           <fieldset class="m-facet">
             <legend>{{ 'Date de publication' | t }}</legend>
@@ -127,6 +136,9 @@ export class CataloguePage {
   readonly loading = signal(true);
   readonly items = signal<Publication[]>([]);
   readonly page = signal(0);
+  /** Recherche faite seulement de lettres isolées : le serveur l'ignorerait. */
+  readonly hint = signal(false);
+  private authorTimer?: ReturnType<typeof setTimeout>;
 
   readonly filtered = computed(() => {
     const sel = this.selected();
@@ -159,6 +171,7 @@ export class CataloguePage {
   constructor() {
     this.route.queryParamMap.subscribe((params) => {
       this.q = params.get('q') ?? '';
+      this.hint.set(!!this.q.trim() && !hasSearchableWord(this.q));
       this.author = params.get('auteur') ?? '';
       this.yearFrom = params.get('du') ? Number(params.get('du')) : null;
       this.yearTo = params.get('au') ? Number(params.get('au')) : null;
@@ -184,12 +197,29 @@ export class CataloguePage {
   }
 
   apply(): void {
+    clearTimeout(this.authorTimer);
+    if (this.q.trim() && !hasSearchableWord(this.q)) {
+      this.hint.set(true);
+      return;
+    }
+    this.hint.set(false);
     const sel = this.selected();
     this.router.navigate([], {
       relativeTo: this.route,
       queryParams: { q: this.q || null, auteur: this.author || null, du: this.yearFrom || null, au: this.yearTo || null,
         type: sel['type'], langue: sel['langue'], institution: sel['institution'] }
     });
+  }
+
+  /** Le filtre auteur s'applique pendant la frappe, après une courte pause. */
+  authorChanged(): void {
+    clearTimeout(this.authorTimer);
+    this.authorTimer = setTimeout(() => this.apply(), 400);
+  }
+
+  clearSearch(): void {
+    this.q = '';
+    this.apply();
   }
 
   toggle(param: string, key: string): void {
