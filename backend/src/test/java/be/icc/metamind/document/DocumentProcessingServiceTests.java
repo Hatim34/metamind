@@ -56,7 +56,7 @@ class DocumentProcessingServiceTests {
 		verify(documentRepository).markProcessingIfNotDeleted(7L);
 		verify(documentRepository).completeProcessingIfNotDeleted(7L, "Texte extrait", "/tmp/cover.jpg");
 		// La couverture doit etre recopiee en base : le disque n'est pas persistant en production.
-		verify(documentCoverService).persistFromPath(document.getId(), "/tmp/cover.jpg");
+		verify(documentCoverService).persistFromPath(7L, "/tmp/cover.jpg");
 		// Apres un redeploiement, le fichier est recree depuis la base avant d'etre relu.
 		verify(documentFileService).restoreOnDisk(7L, "/tmp/article.pdf");
 	}

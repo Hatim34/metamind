@@ -134,7 +134,12 @@ public class DocumentEntity {
 
 	public void markExtractionCompleted(String searchText) {
 		this.status = DocumentStatus.A_VALIDER;
-		this.searchVector = searchText;
+		this.searchVector = SearchText.normalize(searchText);
+	}
+
+	/** L'index est stocke deja normalise : la recherche compare directement des mots sans accents. */
+	public void updateSearchVector(String searchText) {
+		this.searchVector = SearchText.normalize(searchText);
 	}
 
 	/** Le fichier n'a pas pu etre lu : seul un nouveau traitement du fichier peut le reprendre. */
@@ -172,6 +177,6 @@ public class DocumentEntity {
 	public void publish(DocumentVisibility visibility, String searchText) {
 		this.status = DocumentStatus.PUBLIE;
 		this.visibility = visibility;
-		this.searchVector = searchText;
+		this.searchVector = SearchText.normalize(searchText);
 	}
 }

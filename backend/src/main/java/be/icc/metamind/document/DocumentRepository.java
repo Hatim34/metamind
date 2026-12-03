@@ -11,12 +11,14 @@ import org.springframework.data.repository.query.Param;
 
 public interface DocumentRepository extends JpaRepository<DocumentEntity, Long> {
 	/**
-	 * Recherche sur l'index de recherche du document, jamais sur le texte integral.
+	 * Documents candidats pour un terme deja normalise (voir {@link SearchText}), jamais
+	 * sur le texte integral.
 	 *
-	 * search_vector reprend titre, resume, classification et mots-cles : environ 1 ko
-	 * par document, contre 75 ko en moyenne pour le texte extrait. Balayer le texte
-	 * integral imposait un lower() puis un LIKE sur une douzaine de megaoctets a chaque
-	 * recherche, soit une quarantaine de secondes de reponse.
+	 * search_vector reprend titre, resume, classification, mots-cles, auteurs et les
+	 * traductions de la notice, sans accents ni majuscules : quelques ko par document, contre
+	 * 75 ko en moyenne pour le texte extrait. Balayer le texte integral imposait un LIKE sur
+	 * une douzaine de megaoctets a chaque recherche, soit une quarantaine de secondes.
+	 * Les colonnes d'origine restent consultees pour un document pas encore indexe.
 	 */
 	@Query("""
 			select distinct new be.icc.metamind.document.DocumentSummary(
@@ -32,9 +34,16 @@ public interface DocumentRepository extends JpaRepository<DocumentEntity, Long> 
 			where lower(coalesce(m.titre, '')) like lower(concat('%', :search, '%'))
 			   or lower(coalesce(a.fullName, '')) like lower(concat('%', :search, '%'))
 			   or lower(coalesce(k.libelle, '')) like lower(concat('%', :search, '%'))
-			   or lower(coalesce(d.searchVector, '')) like lower(concat('%', :search, '%'))
+			   or coalesce(d.searchVector, '') like concat('%', :search, '%')
 			""")
 	List<DocumentSummary> search(@Param("search") String search);
+
+	/** Index de recherche de quelques documents, pour verifier chaque terme et classer les resultats. */
+	@Query("select d.id, d.searchVector from DocumentEntity d where d.id in :ids")
+	List<Object[]> findSearchVectors(@Param("ids") List<Long> ids);
+
+	@Query("select d.id from DocumentEntity d order by d.id")
+	List<Long> findAllIds();
 
 	/** Tous les documents, sans le texte extrait. Reserve a la vue globale de l'administrateur. */
 	@Query("""

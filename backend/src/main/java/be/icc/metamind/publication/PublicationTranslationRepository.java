@@ -9,5 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface PublicationTranslationRepository extends JpaRepository<PublicationTranslationEntity, Long> {
 	Optional<PublicationTranslationEntity> findByDocumentIdAndTargetLanguage(Long documentId, String targetLanguage);
 
+	List<PublicationTranslationEntity> findByDocument_Id(Long documentId);
+
 	List<PublicationTranslationEntity> findByTargetLanguageAndDocument_IdIn(String targetLanguage, Collection<Long> documentIds);
 }

@@ -14,6 +14,7 @@ import be.icc.metamind.user.LibrarianActions;
 import be.icc.metamind.user.UserEntity;
 import be.icc.metamind.user.UserRole;
 import be.icc.metamind.opendata.DspacePublisher;
+import be.icc.metamind.publication.SearchIndexService;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
@@ -34,6 +35,7 @@ public class MetadataService {
 	private final LanguageRepository languageRepository;
 	private final DocumentTypeRepository documentTypeRepository;
 	private final ApplicationEventPublisher eventPublisher;
+	private final SearchIndexService searchIndexService;
 
 	public MetadataService(
 			DocumentRepository documentRepository,
@@ -47,9 +49,11 @@ public class MetadataService {
 			ValidationDecisionRecorder validationDecisionRecorder,
 			LanguageRepository languageRepository,
 			DocumentTypeRepository documentTypeRepository,
-			ApplicationEventPublisher eventPublisher
+			ApplicationEventPublisher eventPublisher,
+			SearchIndexService searchIndexService
 	) {
 		this.eventPublisher = eventPublisher;
+		this.searchIndexService = searchIndexService;
 		this.documentRepository = documentRepository;
 		this.metadataRepository = metadataRepository;
 		this.authorRepository = authorRepository;
@@ -121,7 +125,9 @@ public class MetadataService {
 		metadata.validate(title, summary, request.publicationDate(), classification, language, documentType, doi, user);
 		replaceAuthors(document, request.authors());
 		replaceKeywords(document, request.keywords());
-		document.publish(request.visibility(), searchText(title, summary, classification, request.keywords()));
+		// L'index reprend aussi les traductions deja faites : republier une notice inchangee
+		// ne relance aucune traduction, elles doivent donc rester cherchables.
+		document.publish(request.visibility(), searchIndexService.build(document));
 		recordMetadataHistory(document, "titre", previousTitle, title, user);
 		recordMetadataHistory(document, "resume", previousSummary, summary, user);
 		recordMetadataHistory(document, "date_publication", previousPublicationDate, request.publicationDate() == null ? null : request.publicationDate().toString(), user);
@@ -378,14 +384,5 @@ public class MetadataService {
 		values.put("auteurs", authorsValue(document));
 		values.put("mots_cles", keywordsValue(document));
 		return values;
-	}
-
-	private String searchText(String title, String summary, String classification, List<String> keywords) {
-		return String.join(" ",
-				title == null ? "" : title,
-				summary == null ? "" : summary,
-				classification == null ? "" : classification,
-				String.join(" ", Optional.ofNullable(keywords).orElse(List.of()))
-		).trim();
 	}
 }

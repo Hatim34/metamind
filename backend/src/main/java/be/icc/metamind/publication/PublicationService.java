@@ -3,6 +3,7 @@ package be.icc.metamind.publication;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -22,6 +23,7 @@ import be.icc.metamind.document.DocumentKeywordRepository;
 import be.icc.metamind.document.DocumentRepository;
 import be.icc.metamind.document.DocumentStatus;
 import be.icc.metamind.document.DocumentSummary;
+import be.icc.metamind.document.SearchText;
 import be.icc.metamind.document.DocumentUploadService;
 import be.icc.metamind.document.DocumentCoverService;
 import be.icc.metamind.document.DocumentFileService;
@@ -88,14 +90,15 @@ public class PublicationService {
 	@Transactional(readOnly = true)
 	public List<PublicationResponse> findPublications(String search, UserEntity currentUser) {
 		String value = Optional.ofNullable(search).orElse("").trim();
+		List<String> terms = SearchText.terms(value);
 		List<DocumentSummary> documents = value.isBlank()
 				? visibleDocuments(currentUser)
-				: documentRepository.search(value);
+				: searchCandidates(terms);
 
-		return toResponses(documents.stream()
+		return matchAndRank(toResponses(documents.stream()
 				.filter(document -> document.status() != DocumentStatus.SUPPRIME)
 				.filter(document -> isVisibleFor(document, currentUser))
-				.toList());
+				.toList()), terms, value);
 	}
 
 	/**
@@ -171,19 +174,22 @@ public class PublicationService {
 			UserEntity currentUser
 	) {
 		String value = Optional.ofNullable(search).orElse("").trim();
+		List<String> terms = SearchText.terms(value);
 		List<DocumentSummary> documents = value.isBlank()
 				? managedDocuments(currentUser)
-				: documentRepository.search(value);
+				: searchCandidates(terms);
 
-		List<PublicationResponse> responses = toResponses(documents.stream()
+		List<PublicationResponse> matching = matchAndRank(toResponses(documents.stream()
 				.filter(document -> isInManagementScope(document, currentUser))
 				.filter(document -> canFilterInstitution(document, institutionId, currentUser))
 				.filter(document -> status == null || document.status() == status)
-				.toList())
-				.stream()
+				.toList()), terms, value);
+		// Sans tri demande, une recherche garde l'ordre de pertinence.
+		boolean keepRanking = !terms.isEmpty() && Optional.ofNullable(sort).orElse("").isBlank();
+		List<PublicationResponse> responses = matching.stream()
 				.filter(publication -> startDate == null || publication.publicationDate() != null && !publication.publicationDate().isBefore(startDate))
 				.filter(publication -> endDate == null || publication.publicationDate() != null && !publication.publicationDate().isAfter(endDate))
-				.sorted(documentComparator(sort, direction))
+				.sorted(keepRanking ? (left, right) -> 0 : documentComparator(sort, direction))
 				.toList();
 		return PageResponse.from(responses, page, size);
 	}
@@ -260,13 +266,14 @@ public class PublicationService {
 		String authorFilter = Optional.ofNullable(author).orElse("").trim().toLowerCase();
 		String languageFilter = Optional.ofNullable(language).orElse("").trim().toLowerCase();
 		String documentTypeFilter = Optional.ofNullable(documentType).orElse("").trim().toLowerCase();
+		List<String> terms = SearchText.terms(value);
 		List<DocumentSummary> documents = value.isBlank()
 				? documentRepository.findPublishedSummaries()
-				: documentRepository.search(value);
+				: searchCandidates(terms);
 
-		return toResponses(documents.stream()
+		return matchAndRank(toResponses(documents.stream()
 				.filter(DocumentSummary::isPublished)
-				.toList())
+				.toList()), terms, value)
 				.stream()
 				.filter(publication -> authorFilter.isBlank() || publication.author().toLowerCase().contains(authorFilter))
 				.filter(publication -> languageFilter.isBlank() || matchesText(publication.language(), languageFilter))
@@ -274,6 +281,67 @@ public class PublicationService {
 				.filter(publication -> startDate == null || publication.publicationDate() != null && !publication.publicationDate().isBefore(startDate))
 				.filter(publication -> endDate == null || publication.publicationDate() != null && !publication.publicationDate().isAfter(endDate))
 				.toList();
+	}
+
+	/**
+	 * Documents qui contiennent le terme le plus long : c'est le plus selectif. Les autres
+	 * termes sont verifies ensuite, dans n'importe quel ordre. Une recherche faite seulement
+	 * de lettres isolees ne renvoie rien plutot que tout le catalogue.
+	 */
+	private List<DocumentSummary> searchCandidates(List<String> terms) {
+		if (terms.isEmpty()) {
+			return List.of();
+		}
+		String pivot = terms.stream().max(Comparator.comparingInt(String::length)).orElseThrow();
+		return documentRepository.search(pivot);
+	}
+
+	/** Garde les documents qui contiennent tous les termes, le plus pertinent en premier. */
+	private List<PublicationResponse> matchAndRank(List<PublicationResponse> publications, List<String> terms, String query) {
+		if (terms.isEmpty() || publications.isEmpty()) {
+			return publications;
+		}
+		Map<Long, String> vectors = new HashMap<>();
+		documentRepository.findSearchVectors(publications.stream().map(PublicationResponse::id).toList())
+				.forEach(row -> vectors.put((Long) row[0], row[1] == null ? "" : (String) row[1]));
+		String phrase = SearchText.normalize(query);
+		record Ranked(PublicationResponse publication, int score) {
+		}
+		return publications.stream()
+				.map(publication -> new Ranked(publication, relevance(publication, vectors.getOrDefault(publication.id(), ""), terms, phrase)))
+				.filter(ranked -> ranked.score() > 0)
+				.sorted(Comparator.comparingInt(Ranked::score).reversed().thenComparingInt(ranked -> -ranked.publication().year()))
+				.map(Ranked::publication)
+				.toList();
+	}
+
+	/**
+	 * Un terme pese davantage dans le titre (8) que dans les mots-cles ou les auteurs (4),
+	 * la classification (2), le resume ou une traduction (1). Zero si un terme manque.
+	 */
+	static int relevance(PublicationResponse publication, String searchVector, List<String> terms, String phrase) {
+		String title = SearchText.normalize(publication.title());
+		String keywords = SearchText.normalize(String.join(" ", Optional.ofNullable(publication.keywords()).orElse(List.of()).stream()
+				.filter(keyword -> keyword != null).toList()));
+		String authors = SearchText.normalize(publication.author());
+		String classification = SearchText.normalize(publication.classification());
+		String summary = SearchText.normalize(publication.summary());
+		int score = 0;
+		for (String term : terms) {
+			int termScore = title.contains(term) ? 8
+					: keywords.contains(term) || authors.contains(term) ? 4
+					: classification.contains(term) ? 2
+					: summary.contains(term) || searchVector.contains(term) ? 1
+					: 0;
+			if (termScore == 0) {
+				return 0;
+			}
+			score += termScore;
+		}
+		if (terms.size() > 1 && title.contains(phrase)) {
+			score += 10;
+		}
+		return score;
 	}
 
 	@Transactional

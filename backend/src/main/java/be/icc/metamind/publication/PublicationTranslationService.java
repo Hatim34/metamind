@@ -31,19 +31,22 @@ public class PublicationTranslationService {
 	private final PublicationTranslationRepository translationRepository;
 	private final ObjectProvider<PublicationTranslationProvider> translationProvider;
 	private final ObjectMapper objectMapper;
+	private final SearchIndexService searchIndexService;
 
 	public PublicationTranslationService(
 			PublicationService publicationService,
 			DocumentRepository documentRepository,
 			PublicationTranslationRepository translationRepository,
 			ObjectProvider<PublicationTranslationProvider> translationProvider,
-			ObjectMapper objectMapper
+			ObjectMapper objectMapper,
+			SearchIndexService searchIndexService
 	) {
 		this.publicationService = publicationService;
 		this.documentRepository = documentRepository;
 		this.translationRepository = translationRepository;
 		this.translationProvider = translationProvider;
 		this.objectMapper = objectMapper;
+		this.searchIndexService = searchIndexService;
 	}
 
 	/**
@@ -91,6 +94,7 @@ public class PublicationTranslationService {
 		}
 		cached.translateClassification(translated.classification());
 		translationRepository.save(cached);
+		searchIndexService.refresh(documentId);
 		return new PublicationTranslation(targetLanguage, sourceLanguage, translated.title(), translated.summary(), translated.keywords(), translated.translated(),
 				translated.classification() == null ? publication.classification() : translated.classification());
 	}
