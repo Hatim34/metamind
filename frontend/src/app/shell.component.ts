@@ -39,7 +39,7 @@ type Layout = 'public' | 'espace' | 'admin' | 'bare';
               <a routerLink="/espace" routerLinkActive="is-active" [routerLinkActiveOptions]="{ exact: true }">{{ 'Tableau de bord' | t }}</a>
               @if (!session.isAdmin()) { <a routerLink="/espace/import" routerLinkActive="is-active">{{ 'Importer' | t }}</a> }
               <a routerLink="/espace/file" routerLinkActive="is-active">{{ (session.isAdmin() ? 'Documents' : 'File de validation') | t }}</a>
-              @if (!session.isAdmin()) { <a routerLink="/espace/credits" routerLinkActive="is-active">{{ 'Crédits' | t }}</a> }
+              <a routerLink="/espace/credits" routerLinkActive="is-active">{{ (session.isAdmin() ? 'Factures' : 'Crédits') | t }}</a>
               <a routerLink="/catalogue" routerLinkActive="is-active">{{ 'Catalogue' | t }}</a>
               @if (session.isAdmin()) { <a routerLink="/admin" routerLinkActive="is-active">{{ 'Administration' | t }}</a> }
             </nav>

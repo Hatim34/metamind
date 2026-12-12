@@ -26,15 +26,13 @@ const PAYMENT_REFERENCE_KEY = 'metamind.paiement.reference';
           }
         </div>
       }
+      @if (!session.isAdmin()) {
       <div class="m-credits-top">
         <div class="m-balance">
           <span>{{ 'Solde de' | t }} {{ account()?.balance?.institution }}</span>
           <strong>{{ account()?.balance?.balance ?? '–' }} <small>{{ 'crédits' | t }}</small></strong>
           <span class="m-small">{{ '1 crédit = 1 extraction réussie.' | t }}</span>
         </div>
-        @if (session.isAdmin()) {
-          <p class="m-muted">{{ 'L\\'achat est réservé aux bibliothécaires. L\\'administrateur ajuste les crédits des institutions depuis l\\'administration.' | t }}</p>
-        } @else {
         <div class="m-packs">
           @for (pack of packs(); track pack.id) {
             <div class="m-pack" [class.is-on]="chosen()?.id === pack.id">
@@ -47,7 +45,6 @@ const PAYMENT_REFERENCE_KEY = 'metamind.paiement.reference';
             <p class="m-muted">{{ 'Aucune offre disponible pour le moment.' | t }}</p>
           }
         </div>
-        }
       </div>
 
       @if (chosen(); as pack) {
@@ -80,6 +77,7 @@ const PAYMENT_REFERENCE_KEY = 'metamind.paiement.reference';
           </tbody>
         </table>
       </section>
+      }
 
       <section class="m-sheet m-scroll">
         <div class="m-sheet__head"><h2 class="m-h3">{{ 'Factures' | t }}</h2></div>
