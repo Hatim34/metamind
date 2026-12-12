@@ -75,7 +75,6 @@ function hasSearchableWord(query: string): boolean {
               @if (q) { <span class="m-muted"> {{ 'pour' | t }} « {{ q }} »</span> }</p>
             <label class="m-inline m-small">{{ 'Trier par' | t }}
               <select class="m-input m-input--sm" [ngModel]="sort()" name="tri" (ngModelChange)="sort.set($event); page.set(0)">
-                <option value="pertinence">{{ 'Pertinence' | t }}</option>
                 <option value="recent">{{ 'Plus récent' | t }}</option>
                 <option value="titre">{{ 'Titre' | t }}</option>
               </select>
@@ -131,7 +130,7 @@ export class CataloguePage {
   author = '';
   yearFrom: number | null = null;
   yearTo: number | null = null;
-  readonly sort = signal('pertinence');
+  readonly sort = signal('recent');
   readonly selected = signal<Record<string, string[]>>({ type: [], langue: [], institution: [] });
   readonly loading = signal(true);
   readonly items = signal<Publication[]>([]);
