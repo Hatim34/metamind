@@ -72,14 +72,14 @@ class CatalogueSearchTests {
 	@Test
 	void normalizesAccentsCaseAndPunctuation() {
 		assertThat(SearchText.normalize("  L'École  NUMÉRIQUE, cœur ")).isEqualTo("l ecole numerique coeur");
-		assertThat(SearchText.terms("Saegerman, Claude x")).containsExactly("saegerman", "claude");
+		assertThat(SearchText.terms("Verhoeven, Lucas x")).containsExactly("verhoeven", "lucas");
 	}
 
 	@Test
 	void findsEveryWordInAnyOrder() {
-		publish("Stingless bees in Ecuador", "Claude Saegerman", List.of("pollinators"));
+		publish("Stingless bees in Ecuador", "Lucas Verhoeven", List.of("pollinators"));
 
-		assertThat(titles("Saegerman Claude")).containsExactly("Stingless bees in Ecuador");
+		assertThat(titles("Verhoeven Lucas")).containsExactly("Stingless bees in Ecuador");
 		assertThat(titles("bees ecuador")).containsExactly("Stingless bees in Ecuador");
 		assertThat(titles("bees zebra")).isEmpty();
 	}
@@ -94,7 +94,7 @@ class CatalogueSearchTests {
 
 	@Test
 	void findsTheTranslationShownToTheVisitor() {
-		DocumentEntity document = publish("Stingless bees in Ecuador", "Claude Saegerman", List.of("pollinators"));
+		DocumentEntity document = publish("Stingless bees in Ecuador", "Lucas Verhoeven", List.of("pollinators"));
 		translationRepository.save(new PublicationTranslationEntity(document, "fr", "empreinte",
 				"Les abeilles sans dard en Équateur", "Un aperçu de leur élevage.", "[\"abeilles sans dard\"]", "test"));
 		searchIndexService.refresh(document.getId());
@@ -104,7 +104,7 @@ class CatalogueSearchTests {
 
 	@Test
 	void keepsTranslationsWhenAnUnchangedNoticeIsPublishedAgain() {
-		DocumentEntity document = publish("Stingless bees in Ecuador", "Claude Saegerman", List.of("pollinators"));
+		DocumentEntity document = publish("Stingless bees in Ecuador", "Lucas Verhoeven", List.of("pollinators"));
 		translationRepository.save(new PublicationTranslationEntity(document, "fr", "empreinte",
 				"Les abeilles sans dard en Équateur", null, "[]", "test"));
 		UserEntity librarian = userRepository.save(new UserEntity("Sarah", "Lemaire", "sarah@institution-s.example",
@@ -113,7 +113,7 @@ class CatalogueSearchTests {
 		// Seule la visibilite change : aucune traduction n'est refaite, l'index doit la garder.
 		metadataService.validateMetadata(document.getId(), new MetadataValidationRequest(
 				"Stingless bees in Ecuador", null, LocalDate.of(2025, 1, 1), null, DocumentVisibility.PUBLIC,
-				List.of(new MetadataAuthorRequest("Claude Saegerman", null)), List.of("pollinators"), null, null, null), librarian);
+				List.of(new MetadataAuthorRequest("Lucas Verhoeven", null)), List.of("pollinators"), null, null, null), librarian);
 
 		assertThat(titles("abeilles")).containsExactly("Stingless bees in Ecuador");
 	}
