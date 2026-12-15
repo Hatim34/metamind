@@ -59,8 +59,17 @@ const PAYMENT_REFERENCE_KEY = 'metamind.paiement.reference';
         </form>
       }
 
+      <div class="m-tabs" role="tablist" [attr.aria-label]="'Crédits' | t">
+        <button type="button" role="tab" [attr.aria-selected]="tab() === 'historique'" [class.is-on]="tab() === 'historique'" (click)="tab.set('historique')">
+          {{ 'Historique' | t }} <span class="m-muted">{{ account()?.movements?.length ?? 0 }}</span>
+        </button>
+        <button type="button" role="tab" [attr.aria-selected]="tab() === 'factures'" [class.is-on]="tab() === 'factures'" (click)="tab.set('factures')">
+          {{ 'Factures' | t }} <span class="m-muted">{{ invoices().length }}</span>
+        </button>
+      </div>
+
+      @if (tab() === 'historique') {
       <section class="m-sheet m-scroll">
-        <div class="m-sheet__head"><h2 class="m-h3">{{ 'Historique' | t }}</h2></div>
         <table class="m-table">
           <thead><tr><th>{{ 'Date' | t }}</th><th>{{ 'Opération' | t }}</th><th class="m-right">{{ 'Crédits' | t }}</th><th class="m-right">{{ 'Solde' | t }}</th></tr></thead>
           <tbody>
@@ -78,9 +87,13 @@ const PAYMENT_REFERENCE_KEY = 'metamind.paiement.reference';
         </table>
       </section>
       }
+      }
 
+      @if (session.isAdmin() || tab() === 'factures') {
       <section class="m-sheet m-scroll">
-        <div class="m-sheet__head"><h2 class="m-h3">{{ 'Factures' | t }}</h2></div>
+        @if (session.isAdmin()) {
+          <div class="m-sheet__head"><h2 class="m-h3">{{ 'Factures' | t }}</h2></div>
+        }
         <table class="m-table">
           <thead><tr><th>{{ 'Numéro' | t }}</th><th>{{ 'Date' | t }}</th>@if (session.isAdmin()) {<th>{{ 'Institution' | t }}</th>}<th class="m-right">{{ 'Total TTC' | t }}</th><th></th></tr></thead>
           <tbody>
@@ -95,7 +108,7 @@ const PAYMENT_REFERENCE_KEY = 'metamind.paiement.reference';
                     <button type="button" class="m-btn m-btn--ghost m-btn--sm" (click)="download(invoice, 'pdf')">PDF</button>
                     <button type="button" class="m-btn m-btn--ghost m-btn--sm" (click)="download(invoice, 'xml')">XML Peppol</button>
                   } @else {
-                    <span class="m-muted m-small">{{ 'En attente des données de facturation de l\'institution' | t }}</span>
+                    <span class="m-muted m-small">{{ 'En attente des données de facturation de l\\'institution' | t }}</span>
                   }
                 </td>
               </tr>
@@ -105,6 +118,7 @@ const PAYMENT_REFERENCE_KEY = 'metamind.paiement.reference';
           </tbody>
         </table>
       </section>
+      }
     </div>
   `
 })
@@ -122,6 +136,7 @@ export class CreditsPage implements OnDestroy {
   readonly busy = signal(false);
   readonly returning = signal(this.route.snapshot.data['retourPaiement'] === true);
   readonly paymentState = signal<'attente' | 'confirme' | 'echec' | 'long'>('attente');
+  readonly tab = signal<'historique' | 'factures'>('historique');
   cgv = false;
   waiver = false;
   private timer?: ReturnType<typeof setInterval>;
@@ -150,7 +165,7 @@ export class CreditsPage implements OnDestroy {
       tries++;
       this.api.getCreditCheckoutStatus(reference).subscribe({
         next: (status) => {
-          if (status.status === 'PAYE') { this.paymentState.set('confirme'); this.loadAccount(); this.stopFollowing(); }
+          if (status.status === 'PAYE') { this.paymentState.set('confirme'); this.tab.set('factures'); this.loadAccount(); this.stopFollowing(); }
           else if (status.status === 'ECHEC') { this.paymentState.set('echec'); this.stopFollowing(); }
           else if (tries >= 30) { this.paymentState.set('long'); this.stopFollowing(); }
         },

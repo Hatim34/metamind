@@ -95,7 +95,7 @@ type Tab = 'comptes' | 'utilisateurs' | 'institutions' | 'configuration' | 'jour
                         <label class="m-field m-small">{{ 'Raison sociale' | t }}
                           <input class="m-input m-input--sm" [name]="'raison' + i.id" [(ngModel)]="b.legalName" maxlength="255" />
                         </label>
-                        <label class="m-field m-small">{{ 'Numéro d\'entreprise (BCE)' | t }}
+                        <label class="m-field m-small">{{ 'Numéro d\\'entreprise (BCE)' | t }}
                           <input class="m-input m-input--sm" [name]="'bce' + i.id" [(ngModel)]="b.enterpriseNumber" maxlength="20" />
                         </label>
                         <label class="m-field m-small">{{ 'Rue et numéro' | t }}
